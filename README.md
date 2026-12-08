@@ -19,6 +19,12 @@ All features are provided by the [hledger-lsp](https://github.com/ptimoney/hledg
 - **External Edits** &mdash; changes to included journals made outside Neovim (scripts, imports, `git pull`) refresh diagnostics without `:LspRestart` ([details](#external-file-changes))
 - **Workspace Graph** &mdash; `:HledgerGraph` floating window with fuzzy filtering and file preview
 
+These use the `hledger` CLI directly (not the language server):
+
+- **Dashboard** &mdash; `:HledgerDash`: a floating window with tabs for an overview, balances, holdings, upcoming forecast, recent transactions, top spending and cashflow, with text charts; plus a summary command for start screens ([details](#dashboard-quick-add-and-prices))
+- **Quick Add** &mdash; `:HledgerAdd`: prompt for a transaction and insert it in date order
+- **Prices** &mdash; `:HledgerPrices`: fetch market prices for commodities with a `ticker:` tag
+
 ## Prerequisites
 
 Install the [hledger-lsp](https://github.com/ptimoney/hledger-lsp) language server:
@@ -264,6 +270,9 @@ require("hledger").setup({
 | Command | Description |
 |---------|-------------|
 | `:HledgerGraph` | Open the workspace graph in a floating window |
+| `:HledgerDash` | Open the dashboard float |
+| `:HledgerAdd` | Add a transaction |
+| `:HledgerPrices` | Fetch prices for commodities with a `ticker:` tag |
 
 ### Default Keybindings
 
@@ -279,6 +288,90 @@ require("hledger").setup({
 | `/` | Filter files (fuzzy search) |
 | `za` | Toggle fold |
 | `q` / `Esc` | Close window |
+
+## Dashboard, Quick Add and Prices
+
+These need `hledger` (2.0+) on PATH, and `curl` for prices. All calls run in
+the background, so Neovim does not wait for them.
+
+### Options
+
+Pass these to `setup()` next to the LSP options. Defaults:
+
+```lua
+{
+  journal = nil,      -- nil: $LEDGER_FILE, then main.journal / all.journal / .hledger.journal in cwd
+  commodity = nil,    -- main commodity for values and prices; nil: first `commodity` directive
+  roots = { assets = "assets", liabilities = "liabilities", income = "income", expenses = "expenses" },
+  dash = {
+    tabs = { "overview", "balances", "holdings", "upcoming", "recent", "spending", "cashflow" },
+    overview = { "networth", "balances", "holdings" }, -- panels in the overview tab and summary
+    holdings = "assets:invest",  -- account query for holdings
+    holdings_top = 5,            -- holdings rows in the overview
+    overview_columns = 2,        -- 1: stack the overview panels; 2: pair them side by side
+    balances = { query = "assets liabilities", depth = 2 }, -- shown with -X <commodity> --tree
+    recent = 10,                 -- number of recent transactions
+    upcoming_days = 14,          -- forecast window for periodic (~) transactions
+    months = 12,                 -- months in the net worth and cashflow charts
+  },
+  add = {
+    file = nil,           -- function(date) -> path of the file to insert into; nil: the journal
+    payees_file = nil,    -- file with `payee` declarations; new payees are added here
+    accounts_file = nil,  -- file with `account` declarations; new accounts are added here
+    width = 51,           -- column where amounts end
+    check = { "ordereddates" }, -- `hledger check` names run after adding
+  },
+  prices = { file = nil }, -- file for new P lines; nil: the journal
+}
+```
+
+### Dashboard keys
+
+| Key | Action |
+|-----|--------|
+| `1`-`9`, `Tab`, `S-Tab` | Change tab |
+| `r` | Refresh |
+| `a` | `:HledgerAdd` |
+| `p` | `:HledgerPrices`, then refresh |
+| `Enter` | On a recent transaction: open it in the journal |
+| `q`, `Esc` | Close |
+
+### Summary on a start screen
+
+`require("hledger.dashboard").summary_cmd(width)` returns a shell command that
+prints the overview with colors. Any start screen that shows command output can
+use it. Example with the [Snacks](https://github.com/folke/snacks.nvim) dashboard:
+
+```lua
+sections = {
+  { section = "terminal", cmd = require("hledger.dashboard").summary_cmd(100), width = 100, height = 14, ttl = 5 * 60 },
+},
+```
+
+### Quick add
+
+Asks for date (`2026-12-07`, `12-07` or `07`), payee, description, account,
+amount (`1,234.50` or `12 USD`), from account and tags. Account defaults come
+from the last transaction with the same payee. The pickers use
+`vim.ui.select`, so a picker plugin that replaces it (Snacks, Telescope,
+fzf-lua, dressing) works. Choose `+ New…` to type a new value.
+
+### Prices
+
+Tag a commodity declaration with its [Yahoo Finance](https://finance.yahoo.com) symbol:
+
+```journal
+; US listing, quoted in USD
+commodity 1. VOO      ; ticker: VOO
+; Mexican listing (.MX suffix), quoted in MXN
+commodity 1. FUNO11   ; ticker: FUNO11.MX
+```
+
+`:HledgerPrices` writes one `P` line per commodity per day (it replaces the
+line for today when you run it again). The price is written in the commodity
+of the newest existing `P` line for that commodity, else in `commodity`. When
+the quote is in another currency, it is converted with the market rate in
+memory only. Market exchange rates are never written to your files.
 
 ## Requirements
 
