@@ -37,5 +37,21 @@ jobs:
       - name: Install busted
         run: luarocks install busted
 
+      # Tests run the real hledger; fixtures are hledger 2.0 JSON output
+      - name: Install hledger
+        env:
+          HLEDGER_VERSION: "2.0"
+        run: |
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64) asset=linux-x64 ;;
+            macOS-ARM64) asset=mac-arm64 ;;
+            macOS-X64) asset=mac-x64 ;;
+            *) echo "no hledger build for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+          esac
+          curl -sSfL "https://github.com/simonmichael/hledger/releases/download/$HLEDGER_VERSION/hledger-$asset.tar.gz" \
+            | tar xz -C "$RUNNER_TEMP" hledger
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/hledger" --version
+
       - name: Run tests
         run: ./test/run.sh

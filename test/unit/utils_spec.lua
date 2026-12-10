@@ -129,6 +129,58 @@ describe("utils", function()
     end)
   end)
 
+  describe("update_file", function()
+    local path
+    before_each(function()
+      path = vim.fn.tempname() .. ".journal"
+      vim.fn.writefile({ "a" }, path)
+    end)
+    after_each(function()
+      local b = vim.fn.bufnr(path)
+      if b > 0 then
+        vim.api.nvim_buf_delete(b, { force = true })
+      end
+      vim.fn.delete(path)
+    end)
+
+    it("writes the new lines to the file", function()
+      assert.is_true(utils.update_file(path, function(l)
+        return vim.list_extend(l, { "b" })
+      end))
+      assert.same({ "a", "b" }, vim.fn.readfile(path))
+    end)
+
+    it("updates an open buffer too", function()
+      vim.cmd.edit(path)
+      local buf = vim.api.nvim_get_current_buf()
+      utils.update_file(path, function(l)
+        return vim.list_extend(l, { "b" })
+      end)
+      assert.same({ "a", "b" }, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
+      assert.is_false(vim.bo[buf].modified)
+    end)
+
+    it("refuses when the open buffer has unsaved changes", function()
+      vim.cmd.edit(path)
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { "typed" })
+      local ok, err = utils.update_file(path, function(l)
+        return vim.list_extend(l, { "b" })
+      end)
+      assert.is_false(ok)
+      assert.truthy(err:match("unsaved"))
+      assert.same({ "a" }, vim.fn.readfile(path))
+      assert.same({ "typed" }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
+    end)
+
+    it("fails for a missing file", function()
+      local ok, err = utils.update_file(path .. ".missing", function(l)
+        return l
+      end)
+      assert.is_false(ok)
+      assert.truthy(err:match("not found"))
+    end)
+  end)
+
   describe("constants", function()
     it("has WINDOW_WIDTH_PERCENT", function()
       assert.is_number(utils.WINDOW_WIDTH_PERCENT)
