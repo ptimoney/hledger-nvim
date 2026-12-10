@@ -167,7 +167,8 @@ function M.balances(balances, total, width)
   return panel("Balances", lines, hl)
 end
 
-function M.holdings(balances, history, commodity, width, top)
+--- costs: optional { [symbol] = cost in `commodity` } for the gain columns.
+function M.holdings(balances, history, commodity, width, top, costs)
   local qty = {}
   for _, b in ipairs(balances) do
     for c, v in pairs(b.amounts) do
@@ -180,7 +181,7 @@ function M.holdings(balances, history, commodity, width, top)
   for c, q in pairs(qty) do
     if math.abs(q) > 1e-9 then
       local h = history[c] or {}
-      rows[#rows + 1] = { sym = c, qty = q, value = h.last and q * h.last, pct = h.last and h.prev and chart.pct(h.last, h.prev) }
+      rows[#rows + 1] = { sym = c, qty = q, value = h.last and q * h.last, cost = costs and costs[c] }
     end
   end
   table.sort(rows, function(a, b)
@@ -192,14 +193,22 @@ function M.holdings(balances, history, commodity, width, top)
       break
     end
     local q = r.qty == math.floor(r.qty) and ("%d"):format(r.qty) or ("%.4f"):format(r.qty):gsub("0+$", "")
-    local value = r.value and chart.amount(r.value) or "—"
-    if r.value and width - dw(value) < 16 then -- narrow: keep room for symbol and quantity
-      value = chart.compact(r.value)
+    local gain = r.value and r.cost and r.value - r.cost
+    local pct = gain and chart.pct(r.value, r.cost)
+    local function right(fmt)
+      local value = r.value and fmt(r.value) or "—"
+      local g = gain and ((gain >= 0 and "+" or "") .. fmt(gain))
+      return g and ("%s  %s  %s"):format(value, g, pct or "") or value, g
     end
-    local right = ("%s  %s"):format(value, r.pct or "")
-    lines[#lines + 1] = fit(("%-8s %s"):format(r.sym, q), vim.trim(right), width)
-    if r.pct then
-      mark(hl, lines, #lines, r.pct, r.pct:sub(1, 1) == "-" and "DiagnosticError" or "DiagnosticOk")
+    local text, gain_text = right(chart.amount)
+    if r.value and width - dw(text) < 14 then -- narrow: keep room for symbol and quantity
+      text, gain_text = right(chart.compact)
+    end
+    lines[#lines + 1] = fit(("%-8s %s"):format(r.sym, q), vim.trim(text), width)
+    if gain then
+      local group = gain < 0 and "DiagnosticError" or "DiagnosticOk"
+      mark(hl, lines, #lines, gain_text, group)
+      mark(hl, lines, #lines, pct, group)
     end
   end
   return panel("Holdings", lines, hl)

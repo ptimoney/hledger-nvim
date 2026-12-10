@@ -160,6 +160,16 @@ describe("dashboard fetch", function()
     assert.equal(96, dashboard.overview_width("balances", 100))
   end)
 
+  it("fetches holdings cost per commodity", function()
+    dashboard.fetch({ "holdings" }, width, function() end)
+    calls[1].cb({ {}, {} }) -- quantities
+    local found = false
+    for _, c in ipairs(calls) do
+      found = found or (vim.tbl_contains(c.args, "--pivot=comm") and vim.tbl_contains(c.args, "-B"))
+    end
+    assert.is_true(found)
+  end)
+
   it("shows loading for panels not fetched yet in the overview", function()
     local lines = dashboard.overview({ networth = { title = "Net worth", lines = { "x" }, hl = {} } }, 80)
     assert.truthy(table.concat(lines, "\n"):find("loading…", 1, true))

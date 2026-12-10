@@ -109,10 +109,39 @@ describe("panels", function()
     assert.is_true(found)
   end)
 
-  it("shows holdings value and change, and none when empty", function()
-    local p = panels.holdings(report.balances(load("holdings.json")), { VOO = { last = 12000, prev = 11000 } }, "MXN", 60)
-    assert.truthy(p.lines[1]:match("^VOO%s+10%s+120,000%.00%s+%+9%%"))
+  local function costs()
+    local out = {}
+    for _, r in ipairs(report.balances(load("cost.json"))) do
+      out[r.account] = r.amounts.MXN
+    end
+    return out
+  end
+
+  it("shows holdings value and gain against cost, and none when empty", function()
+    local p = panels.holdings(report.balances(load("holdings.json")), { VOO = { last = 12000 } }, "MXN", 60, nil, costs())
+    assert.truthy(p.lines[1]:match("^VOO%s+10%s+120,000%.00%s+%+12,000%.00%s+%+11%%$"), p.lines[1])
     assert.same({ "none" }, panels.holdings({}, {}, "MXN", 60).lines)
+  end)
+
+  it("colors gains green and losses red", function()
+    local p = panels.holdings(report.balances(load("holdings.json")), { VOO = { last = 9000 } }, "MXN", 60, nil, costs())
+    assert.truthy(p.lines[1]:find("-18,000.00", 1, true))
+    local red = false
+    for _, h in ipairs(p.hl) do
+      red = red or (h.line == 1 and h.group == "DiagnosticError" and p.lines[1]:sub(h.col_start + 1, h.col_end):find("-", 1, true) ~= nil)
+    end
+    assert.is_true(red)
+  end)
+
+  it("shows no gain for a holding without a price", function()
+    local p = panels.holdings(report.balances(load("holdings.json")), { VOO = { last = 12000 } }, "MXN", 60, nil, costs())
+    assert.truthy(p.lines[2]:match("^GOLD2%+%s+5%s+—$"), p.lines[2])
+  end)
+
+  it("uses short holdings amounts when narrow", function()
+    local p = panels.holdings(report.balances(load("holdings.json")), { VOO = { last = 12000 } }, "MXN", 30, nil, costs())
+    fits(p, 30)
+    assert.truthy(p.lines[1]:find("120.0k", 1, true) and p.lines[1]:find("+12.0k", 1, true), p.lines[1])
   end)
 
   it("lists upcoming transactions", function()

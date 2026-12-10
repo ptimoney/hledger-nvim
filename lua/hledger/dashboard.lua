@@ -230,9 +230,16 @@ function M.fetch(keys, width_fn, on_panel)
       if err then
         return set("holdings")(nil, err)
       end
-      report.run({ "prices" }, set("holdings", function(lines, w)
-        return panels.holdings(report.balances(j), require("hledger.prices").history(lines), c, w)
-      end), { raw = true })
+      -- cost per commodity in the main commodity, for the gain columns (optional)
+      report.run(bal(d.holdings, "-B", "--pivot=comm", "--value=then," .. c, "-N"), function(cj)
+        local costs = {}
+        for _, r in ipairs(cj and report.balances(cj) or {}) do
+          costs[r.account] = r.amounts[c]
+        end
+        report.run({ "prices" }, set("holdings", function(lines, w)
+          return panels.holdings(report.balances(j), require("hledger.prices").history(lines), c, w, nil, costs)
+        end), { raw = true })
+      end)
     end)
   end
   if want.upcoming then
