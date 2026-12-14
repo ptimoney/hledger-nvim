@@ -1,5 +1,14 @@
 # Roadmap
 
+## In flight
+
+- Reviewing PR #3 (imvasen: dashboard, quick add, prices; written with Claude).
+  Plan: take `:HledgerDash` and `:HledgerAdd` after fixes, ask for prices to be
+  split out. Checked out at `.worktrees/pr-3`; headless scenario scripts in
+  `~/hledger-nvim-scenarios` (`harness.lua`, `mkjournal.sh`). Local toolchain:
+  Neovim and hledger 2.0 in `~/.local/opt` (symlinked in `~/.local/bin`; Debian's
+  are too old), busted via `luarocks --local`.
+
 ## Next
 
 - Verify external-file-change refresh on a real Linux box (with and without
