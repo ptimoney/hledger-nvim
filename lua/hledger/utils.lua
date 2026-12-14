@@ -56,6 +56,30 @@ function M.fuzzy_match(str, pattern)
   return pattern_idx > pattern_len, positions
 end
 
+--- Change a file through its buffer, so an open buffer never gets out of sync.
+--- `fn(lines) -> lines`. Returns true, or false and a message. Refuses when the
+--- file is open with unsaved changes, so neither those nor the update are lost.
+function M.update_file(path, fn)
+  if vim.fn.filereadable(path) ~= 1 then
+    return false, path .. " not found"
+  end
+  local buf = vim.fn.bufnr(path)
+  if buf > 0 and vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].modified then
+    return false, vim.fn.fnamemodify(path, ":t") .. " has unsaved changes; save it first"
+  end
+  local loaded = buf > 0 and vim.api.nvim_buf_is_loaded(buf)
+  buf = vim.fn.bufadd(path)
+  vim.fn.bufload(buf)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, fn(vim.api.nvim_buf_get_lines(buf, 0, -1, false)))
+  vim.api.nvim_buf_call(buf, function()
+    vim.cmd("silent noautocmd write")
+  end)
+  if not loaded then
+    vim.api.nvim_buf_delete(buf, { unload = true })
+  end
+  return true
+end
+
 -- Helper: Detect filetype for preview
 function M.detect_filetype(path)
   local ft = vim.filetype.match({ filename = path })

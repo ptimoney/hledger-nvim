@@ -1,0 +1,59 @@
+; Synthetic journal for tests. Not real data.
+commodity 1,000.00 MXN
+commodity 1,000.00 USD
+commodity 1. VOO  ; ticker: VOO
+commodity 1. "GOLD2+"
+
+P 2026-10-01 USD 18.00 MXN
+P 2026-11-01 VOO 11,000.00 MXN
+P 2026-12-01 VOO 12,000.00 MXN
+
+~ monthly from 2026-10-15
+    expenses:rent               5,000.00 MXN
+    assets:bank:a
+
+2026-10-01 Opening
+    assets:bank:a              50,000.00 MXN
+    assets:bank:usd             1,000.00 USD
+    assets:bank:usd             2,000.00 MXN
+    equity:opening
+
+2026-10-05 Employer | Salary
+    assets:bank:a              30,000.00 MXN
+    income:salary
+
+2026-10-10 Store | Food
+    expenses:food               1,200.00 MXN
+    liabilities:credit:c
+
+2026-10-15 Landlord | Rent
+    expenses:rent               5,000.00 MXN
+    assets:bank:a
+
+2026-10-20 Broker | Buy
+    assets:invest:x                   10 VOO @ 600.00 USD
+    assets:bank:usd
+
+2026-11-05 Employer | Salary
+    assets:bank:a              30,000.00 MXN
+    income:salary
+
+2026-11-10 Store | Food
+    expenses:food               1,500.00 MXN
+    liabilities:credit:c
+
+2026-11-15 Landlord | Rent
+    expenses:rent               5,000.00 MXN
+    assets:bank:a
+
+2026-11-20 Broker | Gold
+    assets:invest:x                    5 "GOLD2+"
+    assets:bank:a              -1,000.00 MXN
+
+2026-12-05 Employer | Salary
+    assets:bank:a              30,000.00 MXN
+    income:salary
+
+2026-12-07 Store | Food
+    expenses:food                 900.00 MXN
+    liabilities:credit:c
